@@ -16,9 +16,11 @@ pub const ANTHROPIC_STYLE_ALIASES: &[&str] = &[
     "haiku",
     "claude-haiku-4-5",
     "claude-haiku-4-5-20251001",
+    "claude-haiku-5-5",
     "sonnet",
     "claude-sonnet-4-6",
     "claude-sonnet-5",
+    "claude-sonnet-5-5",
     "opus",
     "claude-opus-4-7",
     "claude-opus-4-8",
@@ -581,6 +583,23 @@ mod tests {
                 .name(),
             "grok"
         );
+    }
+
+    #[test]
+    fn claude_5_5_ids_follow_the_alias_provider() {
+        for (alias_provider, name) in [
+            (AliasProvider::Codex, "codex"),
+            (AliasProvider::Kiro, "kiro"),
+        ] {
+            let registry = Registry::new(alias_provider);
+            for model in ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] {
+                assert_eq!(
+                    registry.provider_for_model(model, None).unwrap().name(),
+                    name,
+                    "{model}"
+                );
+            }
+        }
     }
 
     #[test]

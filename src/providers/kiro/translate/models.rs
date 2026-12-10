@@ -42,25 +42,43 @@ const LARGE_OPUS_FIRST_TOKEN_TIMEOUT_MS: u64 = 180_000;
 /// unavailable, and as the template `first_token_timeout_for` /
 /// `models_for_region` operate over.
 pub const KIRO_MODELS: &[KiroModelMeta] = &[
-    // Limits for the three entries below come from a live
-    // ListAvailableModels call (2026-09-27): 1M input for all three, 128K
-    // output for the Opus tiers and 64K for Sonnet 5.
+    // Limits for the 5.5 entries come from a live ListAvailableModels call
+    // (2026-12-10): 1M input and 64K output for all three.
     KiroModelMeta {
         id: "claude-opus-5-5",
         name: "Claude Opus 5.5",
         reasoning: true,
         input_image: true,
         context_window: 1_000_000,
-        max_tokens: 128_000,
+        max_tokens: 64_000,
         first_token_timeout_ms: LARGE_OPUS_FIRST_TOKEN_TIMEOUT_MS,
     },
+    KiroModelMeta {
+        id: "claude-sonnet-5-5",
+        name: "Claude Sonnet 5.5",
+        reasoning: true,
+        input_image: true,
+        context_window: 1_000_000,
+        max_tokens: 64_000,
+        first_token_timeout_ms: DEFAULT_FIRST_TOKEN_TIMEOUT_MS,
+    },
+    KiroModelMeta {
+        id: "claude-haiku-5-5",
+        name: "Claude Haiku 5.5",
+        reasoning: true,
+        input_image: true,
+        context_window: 1_000_000,
+        max_tokens: 64_000,
+        first_token_timeout_ms: DEFAULT_FIRST_TOKEN_TIMEOUT_MS,
+    },
+    // Opus 5 and Sonnet 5 limits re-checked on the same date.
     KiroModelMeta {
         id: "claude-opus-5",
         name: "Claude Opus 5",
         reasoning: true,
         input_image: true,
         context_window: 1_000_000,
-        max_tokens: 128_000,
+        max_tokens: 64_000,
         first_token_timeout_ms: LARGE_OPUS_FIRST_TOKEN_TIMEOUT_MS,
     },
     KiroModelMeta {
@@ -476,22 +494,24 @@ mod tests {
     }
 
     #[test]
-    fn catalog_has_all_twenty_two_models_with_unique_ids() {
-        assert_eq!(KIRO_MODELS.len(), 22);
+    fn catalog_has_all_twenty_four_models_with_unique_ids() {
+        assert_eq!(KIRO_MODELS.len(), 24);
         let mut ids: Vec<&str> = KIRO_MODELS.iter().map(|m| m.id).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 22);
+        assert_eq!(ids.len(), 24);
     }
 
     #[test]
-    fn opus_5_family_and_sonnet_5_match_live_listavailablemodels_limits() {
-        // Values from a live ListAvailableModels call (2026-09-27), not
+    fn claude_5_family_matches_live_listavailablemodels_limits() {
+        // Values from a live ListAvailableModels call (2026-12-10), not
         // copied from older tiers.
         let by_id = |id: &str| KIRO_MODELS.iter().find(|m| m.id == id).unwrap();
         for (id, max_tokens) in [
-            ("claude-opus-5-5", 128_000),
-            ("claude-opus-5", 128_000),
+            ("claude-opus-5-5", 64_000),
+            ("claude-sonnet-5-5", 64_000),
+            ("claude-haiku-5-5", 64_000),
+            ("claude-opus-5", 64_000),
             ("claude-sonnet-5", 64_000),
         ] {
             let m = by_id(id);
@@ -523,7 +543,7 @@ mod tests {
 
     #[test]
     fn us_east_1_gets_full_catalog() {
-        assert_eq!(models_for_region("us-east-1").len(), 22);
+        assert_eq!(models_for_region("us-east-1").len(), 24);
     }
 
     #[test]
@@ -586,7 +606,7 @@ mod tests {
     #[test]
     fn eu_central_1_exclusion_set_is_exact() {
         let models = models_for_region("eu-central-1");
-        assert_eq!(models.len(), 15);
+        assert_eq!(models.len(), 17);
         for excluded in [
             "deepseek-3-2",
             "kimi-k2-5",

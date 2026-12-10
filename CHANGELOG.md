@@ -19,9 +19,16 @@ description: Release notes for claude-code-proxy.
   as the configured `aliasProvider`.
   `claude-code-proxy kiro auth login/device/status/logout` manages
   credentials.
-- Kiro serves Claude Opus 5.5 and Opus 5. With `aliasProvider` set to `kiro`,
-  the `claude-opus-5-5` and `claude-opus-5` aliases resolve to those models.
+- Kiro serves Claude Opus 5.5 and Opus 5.
   Kiro model discovery now works for IAM Identity Center subscriptions.
+- Kiro serves Claude Sonnet 5.5 and Haiku 5.5. On Kiro, every Claude alias,
+  including older versioned names such as `claude-sonnet-4-6`, now resolves to
+  the 5.5 model of its tier. Fable aliases resolve to Opus 5.5.
+- `claude-sonnet-5-5` and `claude-haiku-5-5` are recognized Claude aliases.
+  With Codex as alias provider they route to GPT-6.1 Terra and GPT-6 Luna.
+- Kiro uses an existing Kiro IDE or kiro-cli login without
+  `kiro auth login`.
+- `scripts/claude-kiro.sh` starts Claude Code on Kiro.
 - This fork includes upstream v0.1.48 through v0.1.51. GPT-6.2 Astra and Sol
   are available by explicit model ID only; no alias or default routes to them.
   `gpt-6-astra` stays on the full Responses API.

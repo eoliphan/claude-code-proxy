@@ -2,42 +2,47 @@
 //!
 //! Unlike Kimi's `translate/model_allowlist.rs` (which collapses every alias
 //! to a single default model), Kiro exposes distinct model tiers, so each
-//! alias resolves to the concrete Kiro model that best matches its tier.
-//! Kiro has no tier corresponding to Anthropic's "fable", so the nearest
-//! available tier (Opus) is used per the design doc's note.
+//! alias resolves to the newest Kiro model of its tier, whatever version the
+//! alias names.
+//! Kiro does not serve "fable", so those aliases use its newest Opus.
 
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 
 static ALIAS_MAP: Lazy<HashMap<&'static str, &'static str>> = Lazy::new(|| {
     let mut m = HashMap::new();
-    for alias in ["haiku", "claude-haiku-4-5", "claude-haiku-4-5-20251001"] {
-        m.insert(alias, "claude-haiku-4-5");
+    for alias in [
+        "haiku",
+        "claude-haiku-4-5",
+        "claude-haiku-4-5-20251001",
+        "claude-haiku-5-5",
+    ] {
+        m.insert(alias, "claude-haiku-5-5");
     }
-    // claude-sonnet-5 stays on 4.6: Kiro's Sonnet 5 intermittently echoes the
-    // injected <max_thinking_length>/<thinking_length> control tags into its
-    // text output. It is still selectable explicitly as kiro:claude-sonnet-5.
-    for alias in ["sonnet", "claude-sonnet-4-6", "claude-sonnet-5"] {
-        m.insert(alias, "claude-sonnet-4-6");
+    for alias in [
+        "sonnet",
+        "claude-sonnet-4-6",
+        "claude-sonnet-5",
+        "claude-sonnet-5-5",
+    ] {
+        m.insert(alias, "claude-sonnet-5-5");
     }
-    for alias in ["claude-opus-4-7", "claude-opus-4-8"] {
-        m.insert(alias, "claude-opus-4-8");
-    }
-    // Bare `opus` follows the newest Opus tier Kiro serves.
-    m.insert("opus", "claude-opus-5-5");
-    // Kiro serves these exact versions (confirmed by a live
-    // ListAvailableModels call), so they map to themselves rather than to
-    // the nearest older tier.
-    for alias in ["claude-opus-5-5", "claude-opus-5"] {
-        m.insert(alias, alias);
+    for alias in [
+        "opus",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-opus-5",
+        "claude-opus-5-5",
+    ] {
+        m.insert(alias, "claude-opus-5-5");
     }
     m
 });
 
-/// No Kiro tier corresponds to "fable"; the nearest available tier is used.
+/// Kiro does not serve Fable, so Fable aliases use its newest Opus.
 /// Matched with the registry's own pattern so every `claude-fable-*` alias
 /// the registry routes here also resolves here.
-const FABLE_TARGET: &str = "claude-opus-4-8";
+const FABLE_TARGET: &str = "claude-opus-5-5";
 
 /// Resolve an Anthropic-style alias (or already-concrete Kiro model ID) to a
 /// concrete Kiro model ID, dash form. IDs with no alias entry pass through
@@ -79,10 +84,27 @@ mod tests {
 
     #[test]
     fn version_aliases_resolve_to_their_intended_kiro_models() {
-        assert_eq!(resolve_model("opus"), "claude-opus-5-5");
-        assert_eq!(resolve_model("claude-opus-5-5"), "claude-opus-5-5");
-        assert_eq!(resolve_model("claude-opus-5"), "claude-opus-5");
-        assert_eq!(resolve_model("claude-sonnet-5"), "claude-sonnet-4-6");
+        for alias in [
+            "opus",
+            "claude-opus-4-7",
+            "claude-opus-4-8",
+            "claude-opus-5",
+            "claude-opus-5-5",
+        ] {
+            assert_eq!(resolve_model(alias), "claude-opus-5-5");
+        }
+        for alias in [
+            "sonnet",
+            "claude-sonnet-4-6",
+            "claude-sonnet-5",
+            "claude-sonnet-5-5",
+        ] {
+            assert_eq!(resolve_model(alias), "claude-sonnet-5-5");
+        }
+        for alias in ["haiku", "claude-haiku-4-5", "claude-haiku-5-5"] {
+            assert_eq!(resolve_model(alias), "claude-haiku-5-5");
+        }
+        assert_eq!(resolve_model("fable"), "claude-opus-5-5");
     }
 
     #[test]
