@@ -494,13 +494,22 @@ impl auth::device::DeviceLoginCallbacks for StderrCallbacks {
 impl KiroCli {
     /// The store-taking half of [`CliHandlers::status`], so tests can point it
     /// at a temp-dir store instead of mutating process-wide env.
-    fn status_with(store: &impl AuthStorage<KiroCredentials>) -> anyhow::Result<()> {
+    fn status_with(
+        store: &impl AuthStorage<KiroCredentials>,
+        deps: &crate::paths::DirResolverEnv,
+    ) -> anyhow::Result<()> {
         match store.load()? {
             Some(creds) => {
                 println!("Auth path: {}", store.path());
                 println!("Authenticated: true");
                 println!("Region: {}", creds.region);
                 println!("Method: {:?}", creds.auth_method);
+                Ok(())
+            }
+            // Read-only: the server adopts this login on its first request.
+            None if auth::has_external_login(deps) => {
+                println!("Authenticated: true");
+                println!("Source: existing Kiro IDE or kiro-cli login");
                 Ok(())
             }
             None => anyhow::bail!("Not authenticated"),
@@ -511,6 +520,7 @@ impl KiroCli {
     fn logout_with(store: &impl AuthStorage<KiroCredentials>) -> anyhow::Result<()> {
         store.clear()?;
         println!("Logged out");
+        println!("A Kiro IDE or kiro-cli login is still picked up; sign out there to stop.");
         Ok(())
     }
 }
@@ -548,7 +558,10 @@ impl CliHandlers for KiroCli {
     }
 
     fn status(&self) -> anyhow::Result<()> {
-        KiroCli::status_with(&auth::token_store::file_store())
+        KiroCli::status_with(
+            &auth::token_store::file_store(),
+            &crate::paths::DirResolverEnv::default(),
+        )
     }
 
     fn logout(&self) -> anyhow::Result<()> {
@@ -859,12 +872,20 @@ mod tests {
     // Step 3: CLI status / logout
     // ==================================================================
 
+    fn no_external_login(home: &std::path::Path) -> crate::paths::DirResolverEnv {
+        crate::paths::DirResolverEnv {
+            platform: "linux".to_string(),
+            env: Default::default(),
+            home: home.to_string_lossy().to_string(),
+        }
+    }
+
     #[test]
     fn cli_status_errors_before_login_and_after_logout() {
         let tmp = TempDir::new().unwrap();
         let store = temp_store(tmp.path());
 
-        let before = KiroCli::status_with(&store);
+        let before = KiroCli::status_with(&store, &no_external_login(tmp.path()));
         assert!(before.is_err(), "status must fail with nothing stored");
         assert!(
             before
@@ -874,7 +895,8 @@ mod tests {
         );
 
         store.save(creds("us-east-1")).unwrap();
-        KiroCli::status_with(&store).expect("status succeeds once authenticated");
+        KiroCli::status_with(&store, &no_external_login(tmp.path()))
+            .expect("status succeeds once authenticated");
 
         KiroCli::logout_with(&store).expect("logout succeeds");
         assert!(
@@ -882,7 +904,7 @@ mod tests {
             "logout must clear the stored credential"
         );
         assert!(
-            KiroCli::status_with(&store).is_err(),
+            KiroCli::status_with(&store, &no_external_login(tmp.path())).is_err(),
             "status must fail again after logout"
         );
     }

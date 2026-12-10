@@ -134,9 +134,10 @@ impl<S: AuthStorage<KiroCredentials>> KiroAuthManager<S> {
         {
             return Ok(cached);
         }
-        let stored = self.store.load()?.ok_or_else(|| {
-            anyhow::anyhow!("Not authenticated. Run: claude-code-proxy kiro auth login")
-        })?;
+        let stored = match self.store.load()? {
+            Some(stored) => stored,
+            None => self.adopt_external()?,
+        };
         *self.cached.lock().unwrap() = Some(stored.clone());
         if !stored.is_expired(now_ms() + REFRESH_MARGIN_MS) {
             return Ok(stored);
@@ -416,39 +417,10 @@ impl<S: AuthStorage<KiroCredentials>> KiroAuthManager<S> {
             _ => {}
         }
 
-        // Step 1: try an existing valid Kiro IDE token, unless the caller
-        // explicitly requested Builder ID (which should not silently reuse
-        // an IDC-sourced IDE token) or requested Idc without a start_url.
         let try_ide_first = matches!(preferred, KiroLoginMethod::Auto)
             || (matches!(preferred, KiroLoginMethod::Idc) && start_url.is_some());
-        if try_ide_first
-            && let Some(ide) = super::kiro_ide::read_ide_credentials_for(&self.deps, false)
-        {
-            return self.adopt(ide);
-        }
-
-        // Step 2: any currently-valid kiro-cli token (social preferred if
-        // present, else IDC).
-        let cli = super::kiro_cli::get_kiro_cli_social_token_for(&self.deps)
-            .or_else(|| super::kiro_cli::get_kiro_cli_credentials_for(&self.deps, false));
-        if let Some(creds) = cli {
-            return self.adopt(creds);
-        }
-
-        // Step 3: silent refresh from expired IDE creds, then expired
-        // kiro-cli creds, writing the result back to kiro-cli's DB on
-        // success either way.
-        if let Some(expired_ide) = super::kiro_ide::read_ide_credentials_for(&self.deps, true)
-            && let Ok(refreshed) = (self.refresh_fn)(&expired_ide)
-        {
-            super::kiro_cli::save_kiro_cli_credentials_for(&self.deps, &refreshed);
-            return self.adopt(refreshed);
-        }
-        if let Some(expired_cli) = super::kiro_cli::get_kiro_cli_credentials_for(&self.deps, true)
-            && let Ok(refreshed) = (self.refresh_fn)(&expired_cli)
-        {
-            super::kiro_cli::save_kiro_cli_credentials_for(&self.deps, &refreshed);
-            return self.adopt(refreshed);
+        if let Some(reused) = self.reuse_external(try_ide_first) {
+            return reused;
         }
 
         // Step 4: nothing to reuse — run the interactive device flow.
@@ -458,6 +430,63 @@ impl<S: AuthStorage<KiroCredentials>> KiroAuthManager<S> {
             super::device::run_device_login_builder_id(callbacks)?
         };
         self.adopt(creds)
+    }
+
+    /// Adopts a Kiro IDE or kiro-cli login when the proxy has none stored, so
+    /// a signed-in user does not need `kiro auth login`. Never starts the
+    /// interactive device flow: this runs inside the server.
+    fn adopt_external(&self) -> Result<KiroCredentials, anyhow::Error> {
+        let _guard = self.refresh_lock.lock().unwrap();
+        // A concurrent caller may have adopted while this one waited.
+        if let Some(stored) = self.store.load()? {
+            return Ok(stored);
+        }
+        self.reuse_external(true).unwrap_or_else(|| {
+            Err(anyhow::anyhow!(
+                "Not authenticated. Sign in with kiro-cli or the Kiro IDE, or run: claude-code-proxy kiro auth login"
+            ))
+        })
+    }
+
+    /// Adopts the first usable external credential: valid ones first, then
+    /// expired ones that refresh. `None` when there is nothing to reuse.
+    fn reuse_external(
+        &self,
+        try_ide_first: bool,
+    ) -> Option<Result<KiroCredentials, anyhow::Error>> {
+        // Step 1: a valid Kiro IDE token, unless the caller asked for Builder
+        // ID, which must not silently reuse an IDC-sourced IDE token.
+        if try_ide_first
+            && let Some(ide) = super::kiro_ide::read_ide_credentials_for(&self.deps, false)
+        {
+            return Some(self.adopt(ide));
+        }
+
+        // Step 2: any currently-valid kiro-cli token (social preferred if
+        // present, else IDC).
+        let cli = super::kiro_cli::get_kiro_cli_social_token_for(&self.deps)
+            .or_else(|| super::kiro_cli::get_kiro_cli_credentials_for(&self.deps, false));
+        if let Some(creds) = cli {
+            return Some(self.adopt(creds));
+        }
+
+        // Step 3: silent refresh from expired IDE creds, then expired
+        // kiro-cli creds, writing the result back to kiro-cli's DB on
+        // success either way.
+        if let Some(expired_ide) = super::kiro_ide::read_ide_credentials_for(&self.deps, true)
+            && let Ok(refreshed) = (self.refresh_fn)(&expired_ide)
+        {
+            super::kiro_cli::save_kiro_cli_credentials_for(&self.deps, &refreshed);
+            return Some(self.adopt(refreshed));
+        }
+        if let Some(expired_cli) = super::kiro_cli::get_kiro_cli_credentials_for(&self.deps, true)
+            && let Ok(refreshed) = (self.refresh_fn)(&expired_cli)
+        {
+            super::kiro_cli::save_kiro_cli_credentials_for(&self.deps, &refreshed);
+            return Some(self.adopt(refreshed));
+        }
+
+        None
     }
 
     fn adopt(&self, creds: KiroCredentials) -> Result<KiroCredentials, anyhow::Error> {
@@ -604,13 +633,25 @@ mod tests {
 
     #[test]
     fn get_auth_errors_clearly_when_never_authenticated() {
+        let tmp = TempDir::new().unwrap();
         let store = InMemoryAuthStore::<KiroCredentials>::default();
-        let manager = KiroAuthManager::new(store);
+        let manager = KiroAuthManager::with_deps(store, deps_for(tmp.path()));
         let err = manager.get_auth().unwrap_err();
         assert!(
             err.to_string()
                 .contains("claude-code-proxy kiro auth login")
         );
+    }
+
+    #[test]
+    fn get_auth_adopts_an_existing_kiro_cli_login() {
+        let tmp = TempDir::new().unwrap();
+        write_kiro_cli_idc_db(tmp.path(), "cli-access", "2099-01-01T00:00:00.000Z");
+        let store = InMemoryAuthStore::<KiroCredentials>::default();
+        let manager = KiroAuthManager::with_deps(store, deps_for(tmp.path()));
+
+        assert_eq!(manager.get_auth().unwrap().access, "cli-access");
+        assert_eq!(manager.store.load().unwrap().unwrap().access, "cli-access");
     }
 
     #[test]

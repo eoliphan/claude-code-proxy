@@ -1039,7 +1039,14 @@ mod tests {
             primary.to_string_lossy().to_string(),
             legacy.to_string_lossy().to_string(),
         );
-        let client = KiroHttpClient::for_test(KiroAuthManager::new(store));
+        let client = KiroHttpClient::for_test(KiroAuthManager::with_deps(
+            store,
+            crate::paths::DirResolverEnv {
+                platform: "linux".to_string(),
+                env: Default::default(),
+                home: tmp.path().to_string_lossy().to_string(),
+            },
+        ));
 
         let err = client
             .post_generate_assistant_response("http://127.0.0.1:1", &serde_json::json!({}))
