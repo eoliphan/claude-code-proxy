@@ -1181,7 +1181,7 @@ mod tests {
         let body: Value = serde_json::from_slice(&body_bytes(response).await).unwrap();
         assert_eq!(body["type"], "message");
         assert_eq!(body["role"], "assistant");
-        assert_eq!(body["model"], "claude-sonnet-4-6");
+        assert_eq!(body["model"], "claude-sonnet-5-5");
         assert_eq!(body["content"][0]["type"], "text");
         assert_eq!(body["content"][0]["text"], "Hello world");
         assert_eq!(body["stop_reason"], "end_turn");

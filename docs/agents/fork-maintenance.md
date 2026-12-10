@@ -21,7 +21,7 @@ This repo is a fork of `raine/claude-code-proxy` (remote `upstream`). The fork a
 | GPT-6.2 models are explicit opt-in only | `MODEL_ALIASES` and `resolve_model_alias` in `model_allowlist.rs` | Do not point an alias or default at `gpt-6.2-*`. `gpt-6.2-astra` follows upstream on the Lite lane. |
 | Kiro is a real provider | `src/providers/kiro/`, `KIRO_PREFIX` and `is_kiro_model` in `src/registry.rs`, `AliasProvider::Kiro` in `src/config.rs`, `is_alias_routable_provider` in `src/session.rs`, `Commands::Kiro` and `print_models` in `src/main.rs` | Keep every Kiro line when upstream edits a neighbouring line. |
 | `claude-sonnet-5-5` and `claude-haiku-5-5` are Claude aliases | `ANTHROPIC_STYLE_ALIASES` in `src/registry.rs`, `MODEL_ALIASES` in the Codex `model_allowlist.rs` | Codex routes them to `gpt-6.1-terra` and `gpt-6-luna`. Without the registry entry the bare ID goes to Kiro. |
-| Kiro Fable aliases use the newest Kiro Opus; bare `sonnet` and `haiku` use the newest Kiro tier | `src/providers/kiro/translate/model_allowlist.rs` | Move these when Kiro serves a newer model. |
+| Every Claude alias on Kiro, versioned or not, uses the newest Kiro model of its tier; Fable uses the newest Opus | `src/providers/kiro/translate/model_allowlist.rs` | Move these when Kiro serves a newer model. |
 | Kiro adopts an external login on first request | `adopt_external` in `src/providers/kiro/auth/manager.rs` | Never start the device flow from the server. Tests with an empty store must use `with_deps` and a temporary home. |
 | The `kiro:` prefix forces Kiro routing | `is_kiro_model` in `src/registry.rs` | A bare model id still follows alias routing. |
 

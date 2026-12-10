@@ -109,12 +109,11 @@ Anthropic-style aliases to Kiro:
 
 | Alias | Kiro model |
 | --- | --- |
-| `opus`, `claude-opus-5-5`, `fable`, `claude-fable-*` | `claude-opus-5-5` |
-| `claude-opus-5` | `claude-opus-5` |
-| `claude-opus-4-7`, `claude-opus-4-8` | `claude-opus-4-8` |
-| `sonnet`, `claude-sonnet-5`, `claude-sonnet-5-5` | `claude-sonnet-5-5` |
-| `claude-sonnet-4-6` | `claude-sonnet-4-6` |
+| `opus`, `claude-opus-4-7`, `claude-opus-4-8`, `claude-opus-5`, `claude-opus-5-5`, `fable`, `claude-fable-*` | `claude-opus-5-5` |
+| `sonnet`, `claude-sonnet-4-6`, `claude-sonnet-5`, `claude-sonnet-5-5` | `claude-sonnet-5-5` |
 | `haiku`, `claude-haiku-4-5`, `claude-haiku-4-5-20251001`, `claude-haiku-5-5` | `claude-haiku-5-5` |
+
+These aliases resolve the same way with the `kiro:` prefix.
 
 Kiro does not serve Fable. See [Models and routing](/using/models-and-routing/).
 
