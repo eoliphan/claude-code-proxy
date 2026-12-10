@@ -103,6 +103,8 @@ The opt-in Images API returns base64 image data and consumes the signed-in accou
 | Cursor Agent | Cursor account                 | Cursor aliases and `cursor:<model-id>` prefixes |
 | Kiro         | AWS IAM Identity Center or Builder ID | Claude/DeepSeek/Kimi/MiniMax/GLM/Qwen tiers and `kiro:<model-id>` prefixes |
 
+For Kiro, follow the [Kiro quick start](docs/src/content/docs/providers/kiro.md#quick-start): it needs a build from this fork.
+
 Run `claude-code-proxy models` for the current catalog or
 `claude-code-proxy models --full` for every dynamic Cursor alias.
 
