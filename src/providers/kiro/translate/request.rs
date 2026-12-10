@@ -803,7 +803,7 @@ mod tests {
                 .current_message
                 .user_input_message
                 .model_id,
-            "claude-sonnet-4.6"
+            "claude-sonnet-5.5"
         );
     }
 
